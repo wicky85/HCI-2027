@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 from hci.config import REGIONS
+from hci.stations import STATION_TARGETS, DATA_SOURCES
 from hci.weather import fetch_region_weather
 from hci.agents.coordinator import build_daily_brief
 
@@ -23,6 +24,28 @@ with st.sidebar:
     selected = st.multiselect("Regions", list(REGIONS.keys()), default=list(REGIONS.keys()))
     refresh = st.button("Refresh live weather", type="primary")
     st.caption("Weather provider: Open-Meteo. Satellite, river and incident feeds are planned modules, not yet live.")
+
+with st.expander("AWS & weather-station discovery | Phase 1", expanded=True):
+    st.markdown(
+        "We are building an inventory of existing stations before connecting observations. "
+        "**Candidate locations are not confirmed AWS installations.**"
+    )
+    target_df = pd.DataFrame(STATION_TARGETS)
+    st.dataframe(target_df, use_container_width=True, hide_index=True)
+    st.download_button(
+        "Download station discovery register (CSV)",
+        target_df.to_csv(index=False).encode("utf-8"),
+        file_name="hci_station_discovery_register.csv",
+        mime="text/csv",
+    )
+    st.markdown("**Data portals to investigate**")
+    for source in DATA_SOURCES:
+        st.markdown(f"- [{source['name']}]({source['url']}) · {source['coverage']} · {source['access']}")
+    st.caption(
+        "Verification required before a record is labelled an AWS: station ID, operator, "
+        "coordinates/elevation, sensor inventory, latest observation timestamp, data source, "
+        "and update frequency. Forecast/model values remain labelled separately."
+    )
 
 @st.cache_data(ttl=900, show_spinner=False)
 def load_weather(names):
