@@ -3,6 +3,7 @@ import pandas as pd
 import plotly.express as px
 from hci.config import REGIONS
 from hci.stations import STATION_TARGETS, DATA_SOURCES
+from hci.station_ingest import empty_station_template, validate_station_csv
 from hci.weather import fetch_region_weather
 from hci.agents.coordinator import build_daily_brief
 
@@ -46,6 +47,42 @@ with st.expander("AWS & weather-station discovery | Phase 1", expanded=True):
         "coordinates/elevation, sensor inventory, latest observation timestamp, data source, "
         "and update frequency. Forecast/model values remain labelled separately."
     )
+
+with st.expander("Existing station data + future WickyGenius AWS | Phase 2", expanded=True):
+    st.markdown(
+        "We will connect existing station networks first. The future owned-station pathway is documented, "
+        "but no equipment is being purchased now."
+    )
+    template = empty_station_template()
+    st.download_button(
+        "Download station observation CSV template",
+        template.to_csv(index=False).encode("utf-8"),
+        file_name="hci_aws_observation_template.csv",
+        mime="text/csv",
+    )
+    uploaded_station_csv = st.file_uploader(
+        "Upload an authorized station-observation CSV",
+        type=["csv"],
+        help="Use only data with a known station ID, source and timestamp. Forecast/model data must not be uploaded as station observations.",
+    )
+    if uploaded_station_csv is not None:
+        try:
+            station_df, validation_errors = validate_station_csv(uploaded_station_csv)
+            if validation_errors:
+                for validation_error in validation_errors:
+                    st.error(validation_error)
+            elif station_df is not None:
+                st.success(f"Validated {len(station_df)} station records. Source provenance still needs human verification.")
+                st.dataframe(station_df, use_container_width=True, hide_index=True)
+                st.download_button(
+                    "Download validated station data",
+                    station_df.to_csv(index=False).encode("utf-8"),
+                    file_name="hci_validated_station_observations.csv",
+                    mime="text/csv",
+                )
+        except Exception as exc:
+            st.error(f"Could not read this CSV: {exc}")
+    st.caption("Future owned AWS: prototype design only. No station has been installed or connected.")
 
 @st.cache_data(ttl=900, show_spinner=False)
 def load_weather(names):
